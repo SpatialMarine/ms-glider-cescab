@@ -24,8 +24,8 @@ flac_dir <- file.path(input_dir, "1_CESCAB-raw-flac")
 # ------------------------------------------------------------
 # 2. Import Raven selection tables
 # ------------------------------------------------------------
-annotations_a1 <- read_sel("annotator_1_selection_table.txt", "A1")
-annotations_a2 <- read_sel("annotator_2_selection_table.txt", "A2")
+annotations_a1 <- read_table("annotator_1_table.txt", "A1")
+annotations_a2 <- read_table("annotator_2_table.txt", "A2")
 
 # -------------------------------------------------------------------
 # 3. Reclassify Risso's dolphin as Delphinidae for agreement analysis

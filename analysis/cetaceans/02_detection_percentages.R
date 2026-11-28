@@ -6,7 +6,7 @@
 # Greta Jankauskaite | @gretajan97
 
 # ============================================================
-# 01_detection_percentages.R
+# 02_detection_percentages.R
 
 # Calculate file-level cetacean acoustic presence and detection percentages 
 # from the final annotation table. 

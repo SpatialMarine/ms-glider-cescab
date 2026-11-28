@@ -25,7 +25,7 @@ pacman::p_load(
   "ggspatial", "scico", "viridis", "tidyterra", "rnaturalearth",
   "RColorBrewer", "egg", "scales", "png", "grid", "suncalc",
 
-  install = FALSE # change to TRUE
+  install = TRUE
 )
 
 #--------------------------------------------------------------------------------
