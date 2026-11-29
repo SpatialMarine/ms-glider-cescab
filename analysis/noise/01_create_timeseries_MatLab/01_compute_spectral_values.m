@@ -4,9 +4,7 @@
 % This script prepares the spectral values for each 30s recording of the CESCAB mission in third
 %   octave bands and in hybrid millidecade bands.
 %
-% History:
-% - 2025-08-28: Creation of the script (Pierre Mercure-Boissonnault)
-% - 2026-06-04: Clean-up and translation. (PMB)
+% Pierre Mercure-Boissonnault
 
 % path to custom functions
 addpath(genpath(fullfile('analysis', 'noise', '01_matlab', 'fun')));

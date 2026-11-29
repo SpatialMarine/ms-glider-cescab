@@ -4,9 +4,7 @@
 % This script combines the spectral values previously calculated for each
 % 30 s recording of the CESCAB mission into a third-octave-band timeseries.
 %
-% History:
-% - 2025-08-28: Creation of the script (Pierre Mercure-Boissonnault)
-% - 2026-06-04: Clean-up and translation (PMB)
+% Pierre Mercure-Boissonnault
 
 input_dir = fullfile('output', 'MAT_30s');
 output_dir = fullfile('output', 'noise', 'timeseries');
