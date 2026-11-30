@@ -17,38 +17,27 @@
 # the TEOS-10 Gibbs SeaWater functions. Sound speed is then calculated
 # for every valid CTD observation and averaged within 5 m depth bins.
 #
-# The resulting profile is plotted against depth and saved as a
-# high-resolution PNG. The depth bin containing the minimum mean
-# sound speed is also reported.
-#
 
 # ============================================================
 # 1. Packages
 # ============================================================
 
-library(gsw)
+source("setup.R")
 
 # ============================================================
 # 2. Input and output paths
 # ============================================================
 
-input_dir <- paste0(
-  "C:/Users/greta/SML Dropbox/Dream Team/data/campaign/",
-  "240801-CESCAB/glider/oceanographic&track"
-)
-
 nc_file <- file.path(
   input_dir,
+  "glider_data",
   "dep0008_sl3u1064_scb-sl3u1064_L1_2024-08-01_data_dt.nc"
 )
 
 outdir <- file.path(output_dir, "noise", "fig")
 dir.create(outdir, recursive = TRUE, showWarnings = FALSE)
 
-outfile <- file.path(
-  outdir,
-  "sound_speed_profile.png"
-)
+outfile <- file.path(outdir, "sound_speed_profile.png")
 
 if (!file.exists(nc_file)) {
   stop("NetCDF file not found: ", nc_file)

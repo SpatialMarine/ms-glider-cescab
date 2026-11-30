@@ -5,10 +5,11 @@
 # Greta Jankauskaite | @gretajan97
 # ============================================================
 # FigS1_detections_glider_depth.R
+#
+# Plot the glider dive profile with file-level acoustic detections
+# and vertical density distributions of detections across depths 
+# for the three cetacean signal types.
 # ============================================================
-
-# Plot the glider dive profile with file-level cetacean presence.
-# One point per species present in each 30-s recording.
 
 source("setup.R")
 
@@ -35,13 +36,14 @@ files_presAbs <- read.csv(
   mutate(
     fileStartUTC = ymd_hms(fileStartUTC, tz = "UTC"),
     fileEndUTC = ymd_hms(fileEndUTC, tz = "UTC"),
-    fileMidUTC = fileStartUTC + (fileEndUTC - fileStartUTC) / 2
+    fileMidUTC = fileStartUTC +
+      (fileEndUTC - fileStartUTC) / 2
   ) %>%
   arrange(fileStartUTC)
 
 
 # ------------------------------------------------------------
-# 3. Import glider track and depth profile
+# 3. Import glider depth profile
 # ------------------------------------------------------------
 
 nc_file <- file.path(
@@ -49,56 +51,59 @@ nc_file <- file.path(
   "dep0008_sl3u1064_scb-sl3u1064_L1_2024-08-01_data_dt.nc"
 )
 
-track_nc <- nc_open(nc_file)
+nc <- nc_open(nc_file)
 
 track <- tibble(
-  time = as.numeric(ncvar_get(track_nc, "time")),
-  depth_ctd = as.numeric(ncvar_get(track_nc, "depth_ctd"))
+  time = as.numeric(ncvar_get(nc, "time_ctd")),
+  depth_ctd = as.numeric(ncvar_get(nc, "depth_ctd"))
 )
 
-nc_close(track_nc)
+nc_close(nc)
 
 track <- track %>%
+  filter(
+    is.finite(time),
+    time > 0,
+    is.finite(depth_ctd)
+  ) %>%
   mutate(
     time = as.POSIXct(
       time,
       origin = "1970-01-01",
       tz = "UTC"
     ),
-    depth = -abs(depth_ctd)
+    depth = abs(depth_ctd)
   ) %>%
-  filter(
-    !is.na(time),
-    is.finite(depth)
-  ) %>%
-  distinct(time, .keep_all = TRUE) %>%
-  arrange(time)
+  arrange(time) %>%
+  distinct(time, .keep_all = TRUE)
 
 
 # ------------------------------------------------------------
-# 4. Match closest depth to each recording midpoint
+# 4. Match depth to each recording midpoint
 # ------------------------------------------------------------
 
 nearest_value <- function(time, value, target) {
   
-  ok <- is.finite(as.numeric(time)) & is.finite(value)
-  
-  x <- as.numeric(time[ok])
-  y <- value[ok]
+  x <- as.numeric(time)
+  y <- value
   q <- as.numeric(target)
   
   ans <- rep(NA_real_, length(q))
   
-  if (!length(x)) return(ans)
+  valid <- which(
+    is.finite(q) &
+      q >= min(x) &
+      q <= max(x)
+  )
   
-  valid <- which(is.finite(q))
   i <- findInterval(q[valid], x)
   
   before <- pmax(i, 1L)
   after <- pmin(i + 1L, length(x))
   
   nearest <- ifelse(
-    abs(q[valid] - x[before]) <= abs(q[valid] - x[after]),
+    abs(q[valid] - x[before]) <=
+      abs(q[valid] - x[after]),
     before,
     after
   )
@@ -116,77 +121,37 @@ files_presAbs$depth <- nearest_value(
 
 
 # ------------------------------------------------------------
-# 5. Prepare file-level detection points
+# 5. Prepare file-level detections by signal type
 # ------------------------------------------------------------
 
-# Keep Delphinidae and Grampus separate, as in the original plot.
+# Combine unidentified delphinid and Risso's dolphin clicks.
+# Each recording contributes once per detected signal type.
+
 detection_points <- files_presAbs %>%
-  select(
+  transmute(
     file,
     fileMidUTC,
     depth,
-    pres_Del,
-    pres_Gg,
-    pres_Pm
-  ) %>%
-  pivot_longer(
-    cols = c(pres_Del, pres_Gg, pres_Pm),
-    names_to = "species",
-    values_to = "presence"
-  ) %>%
-  filter(
-    presence == 1,
-    !is.na(fileMidUTC),
-    is.finite(depth)
-  ) %>%
-  mutate(
-    species = factor(
-      species,
-      levels = c("pres_Del", "pres_Gg", "pres_Pm"),
-      labels = c(
-        "Delphinidae",
-        "Grampus griseus",
-        "Physeter macrocephalus"
-      )
-    )
-  ) %>%
-  distinct(file, species, .keep_all = TRUE)
-
-
-
-# ------------------------------------------------------------
-# 7. Prepare depth data for both plots
-# ------------------------------------------------------------
-
-# Combine unidentified delphinid and Risso's dolphin signals.
-# Each recording counts once per signal group.
-# Preserve missing values rather than treating them as absences.
-
-depth_data <- files_presAbs %>%
-  transmute(
-    file,
-    depth_m = abs(depth),
-    sperm_clicks = as.logical(pres_Pm),
     delphinid_clicks = as.logical(del_clicks) |
       as.logical(Gg_clicks),
-    delphinid_whistles = as.logical(del_whistles) |
-      as.logical(Gg_whistles)
-  ) %>%
-  filter(
-    is.finite(depth_m),
-    between(depth_m, 0, 1000)
+    delphinid_whistles = as.logical(del_whistles),
+    sperm_clicks = as.logical(pres_Pm)
   ) %>%
   pivot_longer(
     cols = c(
-      sperm_clicks,
       delphinid_clicks,
-      delphinid_whistles
+      delphinid_whistles,
+      sperm_clicks
     ),
     names_to = "group",
     values_to = "presence"
   ) %>%
-  mutate(presence = as.integer(presence)) %>%
-  filter(!is.na(presence)) %>%
+  filter(
+    presence == TRUE,
+    !is.na(fileMidUTC),
+    is.finite(depth),
+    between(depth, 0, 1000)
+  ) %>%
   mutate(
     group = factor(
       group,
@@ -200,253 +165,186 @@ depth_data <- files_presAbs %>%
         "Delphinid whistles",
         "Sperm whale echolocation clicks"
       )
-    ),
-    presabs = factor(
-      presence,
-      levels = c(0, 1),
-      labels = c("Absent", "Present")
     )
   ) %>%
   distinct(file, group, .keep_all = TRUE)
 
-depth_colours <- c(
-  "Sperm whale echolocation clicks" = "#FCA636FF",
+
+# ------------------------------------------------------------
+# 6. Define colours and common theme
+# ------------------------------------------------------------
+
+signal_colours <- c(
   "Delphinid echolocation clicks" = "#7D2D3F",
-  "Delphinid whistles" = "#E8B2A3"
+  "Delphinid whistles" = "#E8B2A3",
+  "Sperm whale echolocation clicks" = "#FCA636FF"
 )
 
-depth_theme <- theme_bw(base_size = 13) +
+depth_theme <- theme_bw(base_size = 14) +
   theme(
-    aspect.ratio = 1,
     panel.grid = element_blank(),
-    panel.spacing = grid::unit(1, "lines"),
-    strip.background = element_rect(
-      fill = "grey95",
-      colour = "grey65"
+    panel.border = element_blank(),
+    axis.line = element_line(colour = "grey40"),
+    axis.text = element_text(
+      size = 14,
+      colour = "grey20"
     ),
-    strip.text = element_text(size = 12),
-    axis.text = element_text(colour = "gray20"),
-    legend.position = "bottom",
+    axis.title = element_text(size = 15),
+    axis.title.x = element_text(
+      margin = margin(t = 12)
+    ),
+    axis.title.y = element_text(
+      margin = margin(r = 12)
+    ),
     legend.title = element_blank(),
-    plot.margin = margin(10, 15, 10, 10)
+    legend.position = "bottom"
   )
 
 
 # ------------------------------------------------------------
-# 8. Density plots: presence versus absence
+# 7. Panel A: glider dive profile with acoustic detections
 # ------------------------------------------------------------
 
-# Plot absence curves in grey and presence curves in group colours.
-# Density is normalised separately for each curve.
-# Use a common smoothing bandwidth of 50 m.
-
-depth_density <- ggplot() +
-  geom_density(
-    data = filter(depth_data, presence == 0),
-    aes(
-      x = depth_m,
-      fill = "Absent",
-      colour = "Absent"
-    ),
-    alpha = 0.4,
-    linewidth = 0.6,
-    bw = 50,
-    trim = TRUE
+depth_profile <- ggplot() +
+  
+  # Faint grey glider dive profile.
+  geom_line(
+    data = track,
+    aes(x = time, y = depth),
+    colour = "grey70",
+    linewidth = 0.3,
+    alpha = 0.5
   ) +
-  geom_density(
-    data = filter(depth_data, presence == 1),
+  
+  # File-level detections.
+  geom_point(
+    data = detection_points,
     aes(
-      x = depth_m,
-      fill = group,
+      x = fileMidUTC,
+      y = depth,
       colour = group
     ),
-    alpha = 0.5,
-    linewidth = 0.6,
-    bw = 50,
-    trim = TRUE
+    size = 1.5,
+    alpha = 0.85
   ) +
-  facet_wrap(
-    ~ group,
-    nrow = 1,
-    scales = "free_y",
-    labeller = label_wrap_gen(width = 24)
-  ) +
-  scale_fill_manual(
-    values = c(
-      "Absent" = "grey65",
-      depth_colours
-    ),
-    breaks = "Absent"
-  ) +
+  
   scale_colour_manual(
-    values = c(
-      "Absent" = "grey65",
-      depth_colours
-    ),
-    breaks = "Absent"
+    values = signal_colours
   ) +
-  scale_x_continuous(
+  
+  scale_y_reverse(
+    limits = c(1000, 0),
     breaks = seq(0, 1000, by = 200),
     expand = expansion(mult = c(0, 0))
   ) +
-  coord_cartesian(xlim = c(0, 1000)) +
-  scale_y_continuous(
-    limits = c(0, NA),
-    breaks = scales::breaks_pretty(n = 4),
-    expand = expansion(mult = c(0, 0.05))
+  
+  scale_x_datetime(
+    date_breaks = "3 days",
+    date_labels = "%m/%d",
+    timezone = "UTC"
   ) +
+  
   labs(
-    x = "Glider depth (m)",
-    y = "Density",
-    caption = "Coloured curves: present; grey curves: absent."
+    x = "Date (UTC)",
+    y = "Glider depth (m)"
   ) +
+  
   depth_theme +
-  theme(
-    legend.position = "none",
-    plot.caption = element_text(
-      hjust = 0.5,
-      size = 11,
-      margin = margin(t = 10)
-    )
-  )
-
-print(depth_density)
-
-
-# ------------------------------------------------------------
-# 9. Calculate detection percentages in 100 m depth bins
-# ------------------------------------------------------------
-
-depth_breaks <- seq(0, 1000, by = 100)
-
-depth_labels <- paste0(
-  head(depth_breaks, -1),
-  "–",
-  tail(depth_breaks, -1)
-)
-
-# Bins are [0,100), [100,200), etc.
-# The final bin is 900–1000 m and includes exactly 1000 m.
-
-depth_binned <- depth_data %>%
-  mutate(
-    bin_id = findInterval(
-      depth_m,
-      depth_breaks,
-      rightmost.closed = TRUE
-    ),
-    depth_bin = factor(
-      depth_labels[bin_id],
-      levels = depth_labels
-    )
-  ) %>%
-  group_by(group, depth_bin, .drop = FALSE) %>%
-  summarise(
-    n_recordings = n(),
-    n_detections = sum(presence == 1),
-    .groups = "drop"
-  ) %>%
-  mutate(
-    detection_pct = if_else(
-      n_recordings > 0,
-      100 * n_detections / n_recordings,
-      NA_real_
-    )
-  )
-
-
-# ------------------------------------------------------------
-# 10. Combined depth-percentage figure
-# ------------------------------------------------------------
-
-depth_binned <- depth_binned %>%
-  mutate(
-    group = factor(
-      group,
-      levels = c(
-        "Delphinid echolocation clicks",
-        "Delphinid whistles",
-        "Sperm whale echolocation clicks"
+  
+  guides(
+    colour = guide_legend(
+      nrow = 1,
+      override.aes = list(
+        size = 3,
+        alpha = 1
       )
     )
   )
 
-depth_percentage <- ggplot(
-  depth_binned,
+#depth_profile
+
+
+# ------------------------------------------------------------
+# 8. Vertical density distributions
+# ------------------------------------------------------------
+
+depth_density <- ggplot(
+  detection_points,
   aes(
-    x = depth_bin,
-    y = detection_pct,
+    x = -depth,
+    colour = group,
     fill = group
   )
 ) +
-  geom_col(
-    width = 0.9,
-    alpha = 0.9,
-    na.rm = TRUE
+  geom_density(
+    alpha = 0.20,
+    linewidth = 1.2,
+    adjust = 1,
+    bounds = c(-Inf, 0),
+    trim = FALSE
   ) +
-  facet_wrap(
-    ~ group,
-    nrow = 1,
-    scales = "fixed",
-    axes = "all_y",
-    axis.labels = "all_y"
+  scale_colour_manual(
+    values = signal_colours
   ) +
   scale_fill_manual(
-    values = c(
-      "Delphinid echolocation clicks" = "#7D2D3F",
-      "Delphinid whistles" = "#E8B2A3",
-      "Sperm whale echolocation clicks" = "#FCA636FF"
-    ),
-    guide = "none"
+    values = signal_colours
   ) +
-  scale_x_discrete(
-    drop = FALSE,
-    expand = c(0, 0)
+  scale_x_continuous(
+    breaks = seq(-900, 0, by = 100),
+    labels = abs,
+    expand = expansion(mult = c(0, 0))
   ) +
   scale_y_continuous(
-    limits = c(0, 20),
-    breaks = seq(0, 20, by = 5),
-    expand = expansion(mult = c(0, 0))
+    breaks = c(0, 0.0004, 0.0008, 0.0012),
+    labels = scales::label_number(accuracy = 0.0001),
+    expand = expansion(mult = c(0, 0.05))
+  ) +
+  coord_flip(
+    xlim = c(-950, 0)
   ) +
   labs(
     x = "Glider depth (m)",
-    y = "Percentage of data with target signals"
+    y = "Density of detections"
   ) +
   theme_bw(base_size = 14) +
   theme(
-    aspect.ratio = 1,
-    axis.title = element_text(size = 15),
-    axis.text = element_text(
-      size = 14,
-      colour = "gray20"
+    panel.grid = element_blank(),
+    panel.border = element_rect(
+      colour = "black",
+      fill = NA,
+      linewidth = 0.5
     ),
     axis.text.x = element_text(
-      angle = 45,
-      hjust = 1
+      size = 10,
+      colour = "grey20"
     ),
-    panel.grid.major = element_blank(),
-    panel.grid.minor = element_blank(),
-    panel.border = element_blank(),
-    axis.line = element_line(colour = "gray40"),
-    panel.spacing = grid::unit(1.5, "lines"),
-    strip.text = element_blank(),
-    strip.background = element_blank(),
-    legend.position = "none"
+    axis.text.y = element_text(
+      size = 14,
+      colour = "grey20"
+    ),
+    axis.title.x = element_text(
+      size = 14,
+      margin = margin(t = 12)
+    ),
+    axis.title.y = element_text(
+      size = 14,
+      margin = margin(r = 12)
+    ),
+    legend.position = "none",
+    plot.margin = margin(10, 15, 10, 15)
   )
 
-#print(depth_percentage)
-
-
-# ------------------------------------------------------------
-# 11. Save combined figure
-# ------------------------------------------------------------
+#depth_density
 
 ggsave(
-  file.path(outdir, "detections-glider-depth-percentage-100m.png"),
-  plot = depth_percentage,
-  width = 15,
-  height = 6,
-  units = "in",
+  filename = file.path(
+    outdir,
+    "detections-glider-depth-density.png"
+  ),
+  plot = depth_density,
+  width = 4,
+  height = 5,
   dpi = 300,
   bg = "white"
 )
+

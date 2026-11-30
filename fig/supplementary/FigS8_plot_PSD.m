@@ -5,11 +5,7 @@
 % This prepares the figure of the noise distribution recorded by the CESCAB mission
 % using third-octave-band values.
 %
-% History:
-% - 2025-10-23: Creation of the function (Greta Jankauskaite)
-% - 2025-10-29: Optimization and argument for the histogram bins
-%   (Pierre Mercure-Boissonnault)
-% - 2026-06-04: Clean-up (PMB)
+% Pierre Mercure-Boissonnault
 
 % Give visibility to the subfunctions
 addpath(genpath('Toolboxes'));
@@ -32,19 +28,19 @@ sel_time = true(size(timeseries_data.time_axis));
 
 % Recordings containing surfacing or glider self-noise are flagged in their filenames.
 % A recording is retained only if its complete filename follows:
-% CESCAB_yyyymmdd_HHMMSS.mat
+% CESCAB_yyyymmdd_HHMMSS.flac
 %
 % Files containing an additional suffix are excluded, for example:
-%   CESCAB_20240801_121022_surface.mat
-%   CESCAB_20240801_124022_glider_noise.mat
-%   CESCAB_20240801_145522_surface_glider_noise.mat
+%   CESCAB_20240801_121022_surface.flac
+%   CESCAB_20240801_145522_glider_noise.flac
+%   CESCAB_20240801_145522_surface_glider_noise.flac
 
-file_list = dir(fullfile('output', 'MAT_30s', '*.mat'));
+file_list = dir(fullfile('input', '1_CESCAB-raw-flac', '*.flac'));
 file_names = string({file_list.name});
 
 is_clean = ~cellfun( ...
   'isempty', ...
-  regexp(cellstr(file_names), '^CESCAB_\d{8}_\d{6}\.mat$', 'once') ...
+  regexp(cellstr(file_names), '^CESCAB_\d{8}_\d{6}\.flac$', 'once') ...
 );
 
 noisy_file_names = file_names(~is_clean);

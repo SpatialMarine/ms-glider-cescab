@@ -19,7 +19,7 @@ Greta Jankauskaite <a href="https://orcid.org/0000-0002-2177-6815"><img src="ima
 
 ### Data availability
 
-The acoustic data required to reproduce the analyses are publicly available on Zenodo: [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.20702261.svg)](https://doi.org/10.5281/zenodo.20702261)
+The acoustic data required to reproduce the analyses are available in the `1_CESCAB-raw-flac.zip` archive on Zenodo: [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.20702261.svg)](https://doi.org/10.5281/zenodo.20702261)
 
 ### License
 

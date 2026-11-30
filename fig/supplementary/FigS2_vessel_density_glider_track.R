@@ -17,6 +17,7 @@ source("setup.R")
 # 1. Define paths
 # ------------------------------------------------------------
 nc_dir <- file.path(input_dir, "glider_data")
+
 traffic_dir <- file.path(input_dir, "marine_traffic")
 
 outdir <- file.path(output_dir, "noise", "fig")
@@ -135,29 +136,83 @@ print(max_vessel_density)
 # ------------------------------------------------------------
 # 5. Plot vessel density along glider path through time
 # ------------------------------------------------------------
+
+# Identify periods within Cabrera MPA.
+mpa_file <- file.path(
+  carto_dir, "MPA", "Limite_Archipielago_Cabrera.shp"
+)
+
+cabrera_MPA <- sf::st_read(mpa_file, quiet = TRUE) %>%
+  sf::st_transform(crs = 4326)
+
+track_sf <- sf::st_as_sf(
+  track,
+  coords = c("longitude", "latitude"),
+  crs = 4326
+)
+
+track$inside_MPA <- lengths(
+  sf::st_intersects(track_sf, cabrera_MPA)
+) > 0
+
+track$period_id <- data.table::rleid(track$inside_MPA)
+
+mpa_periods <- track %>%
+  group_by(period_id, inside_MPA) %>%
+  summarise(
+    start = min(time),
+    end = max(time),
+    .groups = "drop"
+  ) %>%
+  filter(inside_MPA)
+
+# Plot vessel density with MPA shading.
 traffic_plot <- ggplot(
   track_density_df,
   aes(x = time, y = vessel_density)
 ) +
+  geom_rect(
+    data = mpa_periods,
+    aes(
+      xmin = start,
+      xmax = end,
+      ymin = -Inf,
+      ymax = Inf
+    ),
+    inherit.aes = FALSE,
+    fill = "darkblue",
+    colour = NA,
+    alpha = 0.1
+  ) +
   geom_line(
-    linewidth = 0.7,
-    colour = "royalblue4"
+    linewidth = 0.8,
+    colour = "darkblue"
   ) +
   labs(
-    x = "Date",
+    x = "Date (UTC)",
     y = expression("Vessel density (hr/km"^{2}*")")
   ) +
   scale_x_datetime(
     date_breaks = "3 days",
-    date_labels = "%m/%d"
+    date_labels = "%m/%d",
+    timezone = "UTC"
   ) +
   theme_minimal(base_size = 11) +
   theme_article() +
   theme(
-    panel.border = element_rect(color = "black", fill = NA, linewidth = 0.5),
+    panel.border = element_rect(
+      color = "black", fill = NA, linewidth = 0.5
+    ),
     axis.text.x = element_text(angle = 0, hjust = 0.5),
     axis.text = element_text(size = 14),
-    axis.title = element_text(size = 13.5)
+    axis.title.x = element_text(
+      size = 15,
+      margin = margin(t = 12)
+    ),
+    axis.title.y = element_text(
+      size = 15,
+      margin = margin(r = 12)
+    )
   )
 
 #traffic_plot
@@ -166,11 +221,9 @@ traffic_plot <- ggplot(
 # 6. Save outputs
 # ------------------------------------------------------------
 ggsave(
-  filename = file.path(outdir, "CESCAB_vessel_density_along_glider_track.png"),
+  filename = file.path(outdir, "CESCAB_vessel_density_glider_track.png"),
   plot = traffic_plot,
   width = 8,
   height = 3,
   dpi = 300
 )
-
-
