@@ -14,7 +14,6 @@
 
 source("setup.R")
 
-
 # ------------------------------------------------------------
 # 1. Define paths
 # ------------------------------------------------------------
@@ -27,13 +26,7 @@ nc_file <- file.path(
 
 noise_file <- file.path(
   output_dir, "noise", "timeseries",
-  "CESCAB_SPL_63_125_8k.rds"
-)
-
-bathy_file <- file.path(
-  carto_dir,
-  "EMODnet-bathymetry_2024",
-  "bathymetry_dtm_2024_bb7b_a70e_b1f5.nc"
+  "CESCAB_SPL_63Hz_125Hz_8kHz.rds"
 )
 
 outdir <- file.path(output_dir, "noise", "fig")
@@ -49,35 +42,38 @@ nc <- ncdf4::nc_open(nc_file)
 track <- tibble::tibble(
   lon = as.numeric(ncdf4::ncvar_get(nc, "longitude")),
   lat = as.numeric(ncdf4::ncvar_get(nc, "latitude")),
-  time = as.numeric(ncdf4::ncvar_get(nc, "time")),
+  time_nav = as.numeric(ncdf4::ncvar_get(nc, "time")),
+  time_ctd = as.numeric(ncdf4::ncvar_get(nc, "time_ctd")),
   depth = as.numeric(ncdf4::ncvar_get(nc, "depth_ctd"))
 )
 
 ncdf4::nc_close(nc)
 
-track <- track %>%
-  filter(is.finite(time), time > 0) %>%
-  mutate(
-    time = as.POSIXct(
-      time,
-      origin = "1970-01-01",
-      tz = "UTC"
-    )
-  ) %>%
-  arrange(time)
-
-# Prepare positions and depths separately because valid depth
-# measurements are not available at every position timestamp.
+# Prepare positions using navigation timestamps
 positions <- track %>%
-  filter(is.finite(lon), is.finite(lat)) %>%
+  filter(
+    is.finite(time_nav), time_nav > 0,
+    is.finite(lon), is.finite(lat)
+  ) %>%
+  mutate(
+    time = as.POSIXct(time_nav, origin = "1970-01-01", tz = "UTC")
+  ) %>%
   select(time, lon, lat) %>%
+  arrange(time) %>%
   distinct(time, .keep_all = TRUE)
 
+# Prepare CTD depths using CTD timestamps
 depths <- track %>%
-  filter(is.finite(depth), depth >= 0) %>%
+  filter(
+    is.finite(time_ctd), time_ctd > 0,
+    is.finite(depth), depth >= 0
+  ) %>%
+  mutate(
+    time = as.POSIXct(time_ctd, origin = "1970-01-01", tz = "UTC")
+  ) %>%
   select(time, depth) %>%
+  arrange(time) %>%
   distinct(time, .keep_all = TRUE)
-
 
 # ------------------------------------------------------------
 # 3. Calculate per-file median SPLs
@@ -166,7 +162,14 @@ depth_matched <- match_covariates(
 # 5. Extract bathymetry at matched positions
 # ------------------------------------------------------------
 
-bathy <- terra::rast(bathy_file)
+# Bathymetry
+bathy <- terra::rast(
+  file.path(
+    carto_dir,
+    "EMODnet-bathymetry_2024",
+    "bathymetry_dtm_2024_bb7b_a70e_b1f5.nc"
+  )
+)
 
 position_points <- terra::vect(
   position_matched,
@@ -206,7 +209,7 @@ depth_labels <- paste0(
 df_depth <- depth_matched %>%
   mutate(
     bin = cut(
-      depth,
+      pmax(depth, 20),
       breaks = depth_breaks,
       labels = depth_labels,
       include.lowest = TRUE,
@@ -469,13 +472,6 @@ for (band_name in names(bands)) {
     )
   }
   
-  message(
-    band_label, ": ",
-    nrow(datasets$glider_depth),
-    " recordings in glider-depth plots; ",
-    nrow(datasets$bathy),
-    " recordings in bathymetry plots."
-  )
 }
 
 
@@ -499,3 +495,5 @@ panel_medians <- dplyr::bind_rows(
   )
 
 print(panel_medians, n = Inf)
+
+

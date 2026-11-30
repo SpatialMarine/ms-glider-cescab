@@ -21,11 +21,6 @@
 
 source("setup.R")
 
-library(data.table)
-library(ncdf4)
-library(lubridate)
-library(stringr)
-
 # ------------------------------------------------------------
 # 1. Define paths
 # ------------------------------------------------------------

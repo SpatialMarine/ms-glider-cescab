@@ -18,8 +18,8 @@ pacman::p_load(
   "sf", "terra", "lwgeom", "ncdf4",
 
   # data manipulation and import
-  "data.table", "tidyverse", "lubridate",
-  "fuzzyjoin", "R.matlab", "irr",
+  "data.table", "tidyverse", "lubridate", "fuzzyjoin", "R.matlab", 
+  "irr", "gsw", "diveMove", "suncalc", "patchwork", "stringr",
 
   # plotting and visualisation
   "ggspatial", "scico", "viridis", "tidyterra", "rnaturalearth",

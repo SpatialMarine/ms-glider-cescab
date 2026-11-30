@@ -16,11 +16,6 @@
 
 source("setup.R")
 
-library(diveMove)
-library(glmmTMB)
-library(suncalc)
-library(patchwork)
-
 # 1. Paths ----------------------------------------------------
 
 indir <- file.path(output_dir, "cetaceans", "detection-stats")
@@ -135,16 +130,6 @@ local_hour <- function(x) {
 
 day_start <- round(median(local_hour(sun_times$sunrise)))
 night_start <- round(median(local_hour(sun_times$sunset)))
-
-# save for figures
-write.csv(
-  data.frame(
-    day_start = day_start,
-    night_start = night_start
-  ),
-  file.path(scratch_dir, "diel_boundaries.csv"),
-  row.names = FALSE
-)
 
 # assign each recording to day or night using its local midpoint hour.
 files_presAbs <- files_presAbs %>%

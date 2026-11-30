@@ -15,6 +15,12 @@ source("setup.R")
 # 1. Define paths
 # ------------------------------------------------------------
 indir <- file.path(output_dir, "cetaceans", "detection-stats")
+nc_dir <- file.path(input_dir, "glider_data")
+
+nc_file <- file.path(
+  nc_dir,
+  "dep0008_sl3u1064_scb-sl3u1064_L1_2024-08-01_data_dt.nc"
+)
 
 outdir <- file.path(output_dir, "cetaceans", "fig")
 if (!dir.exists(outdir)) dir.create(outdir, recursive = TRUE)
@@ -32,17 +38,6 @@ files_presAbs <- read.csv(
     fileEndUTC   = lubridate::ymd_hms(fileEndUTC,   tz = "UTC")
   )
 
-# Import day/night boundaries derived from deployment-median sunrise and sunset times 
-# calculated using "suncalc" package and rounded to the nearest hour.
-diel_boundaries <- read.csv(
-  file.path(
-    output_dir, "cetaceans", "glm-clean", "scratch", "diel_boundaries.csv"
-  )
-)
-
-day_start <- diel_boundaries$day_start
-night_start <- diel_boundaries$night_start
-
 # ------------------------------------------------------------
 # 3. Convert recording midpoints from UTC to local time
 # ------------------------------------------------------------
@@ -57,7 +52,74 @@ files_presAbs <- files_presAbs %>%
   )
 
 # ------------------------------------------------------------
-# 4. Calculate hourly recording effort
+# 4. Calculate day/night boundaries
+# ------------------------------------------------------------
+
+# Read the glider track.
+track_nc <- ncdf4::nc_open(nc_file)
+
+track_data <- tibble(
+  longitude = as.numeric(ncdf4::ncvar_get(track_nc, "longitude")),
+  latitude = as.numeric(ncdf4::ncvar_get(track_nc, "latitude")),
+  time = as.numeric(ncdf4::ncvar_get(track_nc, "time"))
+)
+
+ncdf4::nc_close(track_nc)
+
+track_data <- track_data %>%
+  mutate(
+    time = as.POSIXct(time, origin = "1970-01-01", tz = "UTC"),
+    longitude = if_else(
+      is.finite(longitude) & abs(longitude) <= 180,
+      longitude, NA_real_
+    ),
+    latitude = if_else(
+      is.finite(latitude) & abs(latitude) <= 90,
+      latitude, NA_real_
+    )
+  ) %>%
+  filter(!is.na(time)) %>%
+  distinct(time, .keep_all = TRUE) %>%
+  arrange(time)
+
+# Calculate sunrise and sunset at the glider track centroid.
+# Follow the same procedure as in glmm.R.
+positions <- track_data %>%
+  filter(is.finite(longitude), is.finite(latitude)) %>%
+  sf::st_as_sf(coords = c("longitude", "latitude"), crs = 4326)
+
+centroid <- positions %>%
+  sf::st_transform(32631) %>%
+  sf::st_union() %>%
+  sf::st_centroid() %>%
+  sf::st_transform(4326) %>%
+  sf::st_coordinates()
+
+sun_times <- suncalc::getSunlightTimes(
+  date = sort(unique(
+    as.Date(files_presAbs$fileMidLocal, tz = "Europe/Madrid")
+  )),
+  lat = centroid[1, "Y"],
+  lon = centroid[1, "X"],
+  keep = c("sunrise", "sunset"),
+  tz = "Europe/Madrid"
+)
+
+# Round deployment-median sunrise and sunset to the nearest hour.
+local_hour <- function(x) {
+  lubridate::hour(x) +
+    lubridate::minute(x) / 60 +
+    lubridate::second(x) / 3600
+}
+
+day_start <- round(median(local_hour(sun_times$sunrise)))
+night_start <- round(median(local_hour(sun_times$sunset)))
+
+day_start
+night_start
+
+# ------------------------------------------------------------
+# 5. Calculate hourly recording effort
 # ------------------------------------------------------------
 effort_hour <- files_presAbs %>%
   count(hourLocal, name = "total_files") %>%
@@ -77,7 +139,7 @@ effort_summary <- effort_hour %>%
 effort_summary
 
 # ------------------------------------------------------------
-# 5. Prepare hourly detection percentages by species group
+# 6. Prepare hourly detection percentages by species group
 # ------------------------------------------------------------
 detected_hour <- bind_rows(
   files_presAbs %>%
@@ -113,7 +175,6 @@ plot_data <- detected_hour %>%
     hour = factor(sprintf("%02d", hourLocal),
                   levels = sprintf("%02d", 0:23))
   )
-
 
 # ------------------------------------------------------------
 # 7. Plot sperm whale diel detections
@@ -158,7 +219,6 @@ sperm_wh_p <- ggplot(
     axis.line = element_line(color = "gray40"),
     legend.position = "none"
   )
-
 
 ggsave(
   file.path(outdir, "sp_wh_diel.png"),
@@ -206,7 +266,6 @@ plot_data_signalType <- detected_hour_signalType %>%
                   levels = sprintf("%02d", 0:23))
   )
 
-
 # ------------------------------------------------------------
 # 9. Plot clicks separately
 # ------------------------------------------------------------
@@ -250,7 +309,6 @@ click_p <- ggplot(
     axis.line = element_line(color = "gray40"),
     legend.position = "none"
   )
-
 
 ggsave(
   file.path(outdir, "click_diel.png"),
@@ -303,7 +361,6 @@ whistle_p <- ggplot(
     axis.line = element_line(color = "gray40"),
     legend.position = "none"
   )
-
 
 ggsave(
   file.path(outdir, "whistles_diel.png"),
