@@ -25,7 +25,7 @@ library(patchwork)
 
 indir <- file.path(output_dir, "cetaceans", "detection-stats")
 nc_dir <- file.path(input_dir, "glider_data")
-outdir <- file.path(output_dir, "cetaceans", "glm-clean")
+outdir <- file.path(output_dir, "cetaceans", "glmm")
 
 dir.create(outdir, recursive = TRUE, showWarnings = FALSE)
 

@@ -8,10 +8,8 @@
 # ============================================================
 # Fig6a_track_SPLs.R
 #
-# Match per-file median SPLs in the 63 Hz and 125 Hz bands
-# to the nearest glider positions within five minutes. Inspect
-# SPL distributions and save maps showing noise levels along
-# the glider track over bathymetry.
+# Match per-file median SPLs in the 63 Hz and 125 Hz bands to the nearest glider positions within five minutes. 
+# Generate plots showing sound pressure levels (SPLs) along the glider track.
 # ============================================================
 
 source("setup.R")
@@ -27,7 +25,7 @@ nc_file <- file.path(
 
 noise_file <- file.path(
   output_dir, "noise", "timeseries",
-  "CESCAB_SPL_63_125_8k.rds"
+  "CESCAB_SPL_63Hz_125Hz_8kHz.rds"
 )
 
 outdir <- file.path(output_dir, "noise", "fig")
@@ -498,5 +496,6 @@ tibble::tibble(
 )
 
 # band   lowest_dB highest_dB
-#  63 Hz       74.8       98.3
-# 125 Hz      76.6      103. 
+#  63 Hz       75       98.3
+# 125 Hz      77      103. 
+

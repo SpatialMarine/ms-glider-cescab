@@ -7,9 +7,9 @@
 # ============================================================
 # 01_prepare_CESCAB_noise_data.R
 
-# Read the MATLAB third-octave SPL time series, retain the 63 Hz, 125 Hz,
-# and 8 kHz bands, and remove files marked as surfacing or glider noise
-# by their FLAC filenames. Save cleaned SPL samples and an exclusion audit.
+# Read the MATLAB third-octave SPL time series, retain the 63 Hz, 125 Hz, and 8 kHz bands.
+# Remove recordings containing glider self-noise or recorded during surfacing periods.
+# Save the cleaned SPL data
 # ============================================================
 
 source("setup.R")
@@ -22,7 +22,9 @@ if (!requireNamespace("R.matlab", quietly = TRUE)) {
 }
 
 mat_file <- file.path(output_dir, "noise", "timeseries", "CESCAB_timeseries_to.mat")
+
 flac_dir <- file.path(input_dir, "1_CESCAB-raw-flac")
+
 
 outdir <- file.path(output_dir, "noise", "timeseries")
 dir.create(outdir, recursive = TRUE, showWarnings = FALSE)
@@ -70,8 +72,8 @@ files <- files[order(files$FileStart), ]
 row.names(files) <- NULL
 
 message("FLAC files found: ", nrow(files)) # 6147
-message("Marked for exclusion: ", sum(files$Excluded)) # 432
-message("Expected to retain: ", sum(!files$Excluded)) # 5715
+message("Marked for exclusion: ", sum(files$Excluded)) # 421
+message("Expected to retain: ", sum(!files$Excluded)) # 5726
 
 
 # ------------------------------------------------------------
@@ -98,7 +100,7 @@ message("Sample timerange: ", length(sample_time), " (",
 # ------------------------------------------------------------
 # 4. Select the three third-octave band centres
 # ------------------------------------------------------------
-target_hz <- c(Hz63 = 63, Hz125 = 125, Hz8k = 8000)
+target_hz <- c(Hz63 = 63, Hz125 = 125, kHz8 = 8000)
 band_index <- vapply(target_hz, function(x) which.min(abs(freq - x)), integer(1))
 
 # ------------------------------------------------------------
@@ -133,7 +135,7 @@ clean_samples <- data.frame(
   FileStart = files$FileStart[file_index[keep]],
   Hz63 = as.numeric(spl[band_index["Hz63"], keep]),
   Hz125 = as.numeric(spl[band_index["Hz125"], keep]),
-  Hz8k = as.numeric(spl[band_index["Hz8k"], keep])
+  kHz8 = as.numeric(spl[band_index["kHz8"], keep])
 )
 message("Clean SPL samples retained: ", nrow(clean_samples),
         " from ", sum(!files$Excluded), " recordings")
@@ -143,6 +145,7 @@ message("Clean SPL samples retained: ", nrow(clean_samples),
 # ------------------------------------------------------------
 saveRDS(
   clean_samples,
-  file.path(outdir, "CESCAB_SPL_63_125_8k.rds"),
+  file.path(outdir, "CESCAB_SPL_63Hz_125Hz_8kHz.rds"),
   compress = "xz"
 )
+

@@ -2,7 +2,7 @@
 # ============================================================
 # Ocean gliders for PAM | CESCAB
 # ============================================================
-# 00_clock_drift_correction.R
+# 00_clock_drift_filename_correction.R
 #
 # # Estimate clock drift between the DMON2 and glider clocks by comparing changes in acoustic energy with pump ON/OFF transitions recorded in glider logs.
 # Use a two-pass linear regression approach to estimate the temporal offset and correct recording start timestamps.
@@ -22,8 +22,12 @@ library(tuneR)
 
 # source("setup.R")
 flac_dir <- file.path(input_dir, "1_CESCAB-raw-flac") 
-L0_file <- "E:/PhD/CESCAB/Data/High-frequency/noisy_files/dep0008_sl3u1064_scb-sl3u1064_L0_2024-08-01_data_dt.nc"
-decoder <- "C:/Users/Zoologia Marina/Downloads/ffmpeg-9.1-essentials_build/ffmpeg-9.1-essentials_build/bin/ffmpeg.exe"
+nc_file <- file.path(
+  input_dir,
+  "glider_data",
+  "dep0008_sl3u1064_scb-sl3u1064_L1_2024-08-01_data_dt.nc"
+)
+decoder <- "YOUR_PATH/ffmpeg.exe"
 n_per_day <- 6
 pass1_days <- 15
 step_min <- 6

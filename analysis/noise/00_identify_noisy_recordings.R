@@ -1,4 +1,5 @@
 
+
 # ============================================================
 # Ocean gliders for PAM
 # ============================================================
@@ -10,11 +11,13 @@
 # ============================================================
 #
 # Identify recordings affected by glider self-noise or surfacing noise for exclusion from underwater-noise analyses.
-# Recording timestamps are extracted from FLAC filenames following clock drift correction.
+# Recording timestamps are extracted from FLAC filenames.
 # Glider self-noise is identified using oil-pump and pitch-battery movement in L0 data.
 # Surfacing noise is identified using shallow glider periods (<20 m) in L1 data.
-# Files outside the available L0 metadata period are also excluded.
-# This script does not modify any audio files.
+
+# IMPORTANT: The FLAC files in the "1_CESCAB-raw-flac" folder published on Zenodo (https://zenodo.org/records/20702261)
+# already contain the corresponding noise flags in their filenames.
+# This script is provided for transparency and reproducibility and does not need to be run before proceeding with the subsequent analyses.
 
 source("setup.R")
 
@@ -26,28 +29,22 @@ library(stringr)
 # ------------------------------------------------------------
 # 1. Define paths
 # ------------------------------------------------------------
-#nc_dir <- file.path(input_dir, "glider_data")
+nc_dir <- file.path(input_dir, "glider_data")
 
-flac_dir <- "E:/PhD/CESCAB/Data/High-frequency/1_CESCAB-raw-flac"
-#flac_dir <- file.path(input_dir, "1_CESCAB-raw-flac") # this folder in Zenodo repository already includes renamed files. 
+flac_dir <- file.path(input_dir, "1_CESCAB-raw-flac") # this folder in Zenodo repository already includes renamed files. 
 
-output_dir <- "C:/Users/Zoologia Marina/Downloads/ms-glider-cescab"
 outdir <- file.path(output_dir, "noise")
 if (!dir.exists(outdir)) dir.create(outdir, recursive = TRUE)
 
-# L0_file <- file.path(
-#   nc_dir,
-#   "dep0008_sl3u1064_scb-sl3u1064_L0_2024-08-01_data_dt.nc"
-# )
-# 
-# L1_file <- file.path(
-#   nc_dir,
-#   "dep0008_sl3u1064_scb-sl3u1064_L1_2024-08-01_data_dt.nc"
-# )
+L0_file <- file.path(
+  nc_dir,
+  "dep0008_sl3u1064_scb-sl3u1064_L0_2024-08-01_data_dt.nc"
+)
 
-L0_file <- "E:/PhD/CESCAB/Data/High-frequency/noisy_files/dep0008_sl3u1064_scb-sl3u1064_L0_2024-08-01_data_dt.nc"
-
-L1_file <- "E:/PhD/CESCAB/Data/High-frequency/noisy_files/dep0008_sl3u1064_scb-sl3u1064_L1_2024-08-01_data_dt.nc"
+L1_file <- file.path(
+  nc_dir,
+  "dep0008_sl3u1064_scb-sl3u1064_L1_2024-08-01_data_dt.nc"
+)
 
 # ------------------------------------------------------------
 # 2. Import file list
@@ -338,8 +335,6 @@ cat("Unique files:       ", length(unique(c(
 # Recordings affected by both:                53
 # Total automatically excluded recordings:   421
 #
-# Additional manually identified noise:        1
-# CESCAB_20240825_145447.flac
-#
-# Final total excluded recordings:           422
-# Final clean recordings:                   5725 (93.1%)
+# Final total excluded recordings:           421
+# Final clean recordings:                   5726 (93.2%)
+
