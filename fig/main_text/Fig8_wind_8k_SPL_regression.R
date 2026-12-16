@@ -41,7 +41,7 @@ wind_file_sep <- file.path(
   wind_dir, "cee3fe406ed2498efbdfaad22d6cea54.grib"
 )
 
-outdir <- file.path(output_dir, "noise", "fig")
+outdir <- file.path(output_dir, "noise", "fig-nnn")
 dir.create(outdir, recursive = TRUE, showWarnings = FALSE)
 
 
@@ -282,7 +282,7 @@ p <- ggplot(reg_data, aes(x = ws, y = median_8kHz)) +
   ) +
   
   labs(
-    x = "Wind speed (m/s)",
+    x = expression("Wind speed [" * m~s^{-1} * "]"),
     y = "8 kHz 1/3-octave band SPL (dB re 1 µPa)"
   ) +
   
